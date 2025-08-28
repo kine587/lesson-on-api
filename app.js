@@ -4,6 +4,14 @@ const pokemon_api_url = "https://pokeapi.co/api/v2";
 
 let page = 1;
 
+let pokemonList = [];
+
+/* store some states
+isShiny - boolean
+direction - string
+female/male - string
+*/
+
 //fetch pokemon service
 const fetchPokemons = async (limit, offset) => {
   try {
@@ -11,7 +19,12 @@ const fetchPokemons = async (limit, offset) => {
       `${pokemon_api_url}/pokemon?limit=${limit}&offset=${offset}`
     );
     const jsonBody = await response.json();
-    return jsonBody.results;
+    return jsonBody.results.map((pokemon) => ({
+      ...pokemon,
+      isShiny: false,
+      direction: "front",
+      sex: "male",
+    }));
   } catch {
     err;
   }
@@ -21,13 +34,15 @@ const fetchPokemons = async (limit, offset) => {
   }
 };
 
+// ...spread operator
+
 const fetchPokemon = async (url) => {
   const response = await fetch(url);
   const jsonBody = await response.json();
   return jsonBody;
 };
 
-const nextPageBtn = () => {
+const nextPageButton = () => {
   const nextPageBtn = document.createElement("button");
   nextPageBtn.textContent = "Next page";
   nextPageBtn.addEventListener("click", () => {
@@ -44,10 +59,38 @@ const previousPageBtn = () => {
     if (page <= 1) {
       return;
     }
-    page++;
+    page--;
     renderPage();
   });
   return previousPageBtn;
+};
+
+const renderPokemonImage = (pokemonObj, shiny, sex, direction) => {
+  // let imageSource = undefined;
+
+  /* acont for
+  isShiny
+  male or female
+  what direction
+   */
+
+  if (sex === "male") {
+    return shiny
+      ? direction === "front"
+        ? pokemonObj.sprites.front_shiny
+        : pokemonObj.sprites.back_shiny
+      : direction === "front"
+      ? pokemonObj.sprites.front_default
+      : pokemonObj.sprites.back_default;
+  } else {
+    return shiny
+      ? direction === "front"
+        ? pokemonObj.sprites.front_shiny_female
+        : pokemonObj.sprites.back_shiny_female
+      : direction === "front"
+      ? pokemonObj.sprites.front_female
+      : pokemonObj.sprites.back_female;
+  }
 };
 
 const buildPage = async (pokemons) => {
@@ -66,17 +109,67 @@ const buildPage = async (pokemons) => {
     const pokemonName = document.createElement("h1");
     pokemonName.textContent = pokemonData.name;
     //make it so that its disabeled if cant go furter
-    pokemonCard.append(pokemonImg, pokemonName);
 
+    const rotateDirection = document.createElement("button");
+    rotateDirection.textContent = "rotate pokemon";
+    rotateDirection.addEventListener("click", () => {
+      pokemon.direction = pokemon.direction === "front" ? "back" : "front";
+      pokemonImg.src = renderPokemonImage(
+        pokemonData,
+        pokemon.isShiny,
+        pokemon.sex,
+        pokemon.direction
+      );
+    });
+
+    const toggleShiny = document.createElement("button");
+    toggleShiny.textContent = "Toggle Shiny";
+    toggleShiny.addEventListener("click", () => {
+      pokemon.isShiny = !pokemon.isShiny;
+      pokemonImg.src = renderPokemonImage(
+        pokemonData,
+        pokemon.isShiny,
+        pokemon.sex,
+        pokemon.direction
+      );
+    });
+
+    const swapGenderBtn = document.createElement("button");
+    swapGenderBtn.textContent = "swap gender";
+    swapGenderBtn.addEventListener("click", () => {
+      pokemon.sex = pokemon.sex === "male" ? "female" : "male";
+      pokemonImg.src = renderPokemonImage(
+        pokemonData,
+        pokemon.isShiny,
+        pokemon.sex,
+        pokemon.direction
+      );
+    });
+
+    pokemonCard.append(
+      pokemonImg,
+      pokemonName,
+      rotateDirection,
+      toggleShiny,
+      swapGenderBtn
+    );
     pokemonsContainer.append(pokemonCard);
   }
-
-  pokemonsContainer.append(nextPageBtn);
+  pokemonsContainer.append(previousPageBtn(), nextPageButton());
 };
 
 const renderPage = async () => {
-  const pokemons = await fetchPokemons(10, (page - 1) * 10);
-  await buildPage(pokemons); // limit 99999
+  let pokemonList = await fetchPokemons(10, (page - 1) * 10);
+  await buildPage(pokemonList); // limit 99999
 };
 
 renderPage().then(); // <--
+
+/*
+methods:
+-get - get stuff
+-post - new info 
+-put - new value but cant change (modify the spesific data/wanted and overrides anything else)
+-patch - patch a value (modify the spesific/wanted data)
+-delete - deletes
+*/
